@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import cv2
 
 from .config import config
+from .dadman import DadmanBridge
 from .db import SessionLocal
 from .hub import hub
 from .models import Alarm, Camera, HourStat
@@ -36,6 +37,7 @@ class Runtime:
         self.hub = hub
         self.notifier = Notifier(self.settings)
         self.workers: dict[int, CameraWorker] = {}
+        self.dadman = DadmanBridge(self.camera_status)
         self._samples: dict[tuple[int, int], list[int]] = {}
         self._slock = threading.Lock()
         self._stop = threading.Event()
@@ -45,10 +47,12 @@ class Runtime:
     def start(self) -> None:
         self.detectors.start()
         self.sync_cameras()
+        self.dadman.start()
         threading.Thread(target=self._maintenance, daemon=True, name="maintenance").start()
 
     def stop(self) -> None:
         self._stop.set()
+        self.dadman.stop()
         ws = list(self.workers.values())
         for w in ws:
             w.stop()
@@ -95,7 +99,12 @@ class Runtime:
             a = Alarm(camera_id=worker.id, track_id=ev.track_id, kind=ev.kind, severity=ev.severity,
                       duration=ev.duration, image=rel, created_at=now)
             db.add(a)
+            queued = self.dadman.enabled and not worker.is_demo
+            if queued:
+                self.dadman.queue_alarm(db, a)
             db.commit()
+            if queued:
+                self.dadman.wake.set()
             payload = alarm_to_dict(a, worker.name_)
         hub.publish_threadsafe({"t": "alarm", "alarm": payload})
         self.notifier.push(payload, str(folder / f"{stem}.jpg"))

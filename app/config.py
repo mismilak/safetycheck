@@ -25,6 +25,9 @@ class Config(BaseSettings):
     rtsp_options: str = "rtsp_transport;tcp|fflags;nobuffer|flags;low_delay"
     admin_username: str = "admin"
     admin_password: str = ""
+    dadman_url: str = ""
+    dadman_token: str = ""
+    dadman_source: str = "safetycheck"
 
     @property
     def snapshots_dir(self) -> Path:

@@ -52,6 +52,15 @@ class Alarm(Base):
     camera: Mapped[Camera] = relationship()
 
 
+class DadmanDelivery(Base):
+    __tablename__ = "dadman_deliveries"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    alarm_id: Mapped[int] = mapped_column(ForeignKey("alarms.id", ondelete="CASCADE"), unique=True)
+    alarm: Mapped[Alarm] = relationship()
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
