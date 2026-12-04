@@ -57,8 +57,15 @@ class DadmanDelivery(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     alarm_id: Mapped[int] = mapped_column(ForeignKey("alarms.id", ondelete="CASCADE"), unique=True)
     alarm: Mapped[Alarm] = relationship()
+    track: Mapped["DeliveryTrack | None"] = relationship()
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+
+
+class DeliveryTrack(Base):
+    __tablename__ = "dadman_delivery_tracks"
+    delivery_id: Mapped[str] = mapped_column(ForeignKey("dadman_deliveries.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(64))
 
 
 class Setting(Base):

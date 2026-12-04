@@ -12,7 +12,7 @@ from sqlalchemy.orm import joinedload
 
 from .config import config
 from .db import SessionLocal
-from .models import Alarm, Camera, DadmanDelivery
+from .models import Alarm, Camera, DadmanDelivery, DeliveryTrack
 
 log = logging.getLogger("safetycheck.dadman")
 MAX_IMAGE = 384 * 1024
@@ -56,9 +56,12 @@ class DadmanBridge:
         if self.worker:
             self.worker.join(timeout=5)
 
-    def queue_alarm(self, db, alarm):
+    def queue_alarm(self, db, alarm, tracking_session=None):
         db.flush()
-        db.add(DadmanDelivery(id=uuid4().hex, alarm_id=alarm.id))
+        delivery = DadmanDelivery(id=uuid4().hex, alarm_id=alarm.id)
+        if tracking_session and alarm.track_id > 0:
+            delivery.track = DeliveryTrack(key=f"{tracking_session}-{alarm.track_id}")
+        db.add(delivery)
 
     def _post(self, client, kind, **data):
         response = client.post(self.url, json={"type": kind, "source": self.source, **data},
@@ -85,6 +88,8 @@ class DadmanBridge:
             "id": delivery.id, "camera": camera_info(alarm.camera), "kind": alarm.kind,
             "severity": alarm.severity, "occurred_at": alarm.created_at.replace(tzinfo=timezone.utc).isoformat(),
         }
+        if delivery.track:
+            payload["track_id"] = delivery.track.key
         if alarm.image:
             original = config.snapshots_dir / alarm.image
             thumbnail = original.with_name(original.stem + "_t.jpg")
@@ -100,6 +105,7 @@ class DadmanBridge:
     def deliver(self, client):
         with SessionLocal() as db:
             batch = [(row.id, self._alarm(row)) for row in db.query(DadmanDelivery).options(
+                joinedload(DadmanDelivery.track),
                 joinedload(DadmanDelivery.alarm).joinedload(Alarm.camera),
             ).filter(DadmanDelivery.sent_at.is_(None), DadmanDelivery.next_attempt_at <= datetime.now(timezone.utc).replace(tzinfo=None))
              .order_by(DadmanDelivery.next_attempt_at, DadmanDelivery.id).limit(25)]

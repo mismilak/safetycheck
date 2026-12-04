@@ -6,6 +6,7 @@ import time
 import cv2
 import numpy as np
 
+from uuid import uuid4
 from .rules import ComplianceEngine
 from .sources import DemoSource, open_capture
 from .types import Capabilities, FrameResult
@@ -73,6 +74,7 @@ class CameraWorker(threading.Thread):
         self.counts = {"total": 0, "safe": 0, "partial": 0, "unsafe": 0, "unknown": 0}
         self.stats = {"read_fps": 0.0, "infer_fps": 0.0, "infer_ms": 0.0, "res": ""}
         self.engine = ComplianceEngine()
+        self.tracking_session = uuid4().hex
         self._rlock = threading.Lock()  # latest detection result (written by inference, read by publisher)
         self._result, self._dets = FrameResult(), []
         self._icond = threading.Condition()  # newest raw frame handed to the inference thread

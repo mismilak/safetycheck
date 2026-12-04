@@ -101,7 +101,7 @@ class Runtime:
             db.add(a)
             queued = self.dadman.enabled and not worker.is_demo
             if queued:
-                self.dadman.queue_alarm(db, a)
+                self.dadman.queue_alarm(db, a, worker.tracking_session)
             db.commit()
             if queued:
                 self.dadman.wake.set()
